@@ -14,6 +14,22 @@ import logging
 logger = logging.getLogger(__name__)
 
 
+def _parse_date(value):
+    if not value or value == "-":
+        return np.nan
+
+    # Only accept complete dates so partial values don't acquire a month or day.
+    formats = ("%d.%m.%Y", "%Y-%m-%d", "%d/%m/%Y", "%d/%m/%y", "%d-%m-%Y")
+    if len(value) == 8 and value.isdigit():
+        formats = ("%Y%m%d",)
+    for fmt in formats:
+        try:
+            return pd.Timestamp(datetime.datetime.strptime(value, fmt))
+        except ValueError:
+            continue
+    return value
+
+
 def parse(input_filename, borehole_id=None):
     if borehole_id is None:
         if isinstance(input_filename, str):
@@ -27,9 +43,10 @@ def parse(input_filename, borehole_id=None):
     else:
         lines = codecs.getreader('utf8')(input_filename, errors='ignore').readlines()
 
-    firstline_list = lines[0][:-1].split()
+    firstline_list = lines[0].split()
+    date = firstline_list[2] if len(firstline_list) > 2 else None
 
-    main = [{'date': pd.to_datetime(firstline_list[2], format='%d.%m.%Y') if firstline_list[2] != "-" else np.nan,
+    main = [{'date': _parse_date(date),
              "method_code": "core_sampling",
              "investigation_point": borehole_id
     }]
